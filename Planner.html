@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My planner</title>
+  <meta name="theme-color" content="#f5efe6" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --bg-app: #faf6f0;
+      --bg-surface: #ffffff;
+      --bg-muted: #f3ece4;
+      --bg-sidebar: #2d2329;
+      --text-main: #2a2428;
+      --text-muted: #6e6369;
+      --text-sidebar: #f5ede6;
+      --accent: #8d5b7c;
+      --accent-soft: #f3e6ef;
+      --accent-2: #6b8e7b;
+      --accent-2-soft: #e6f0ea;
+      --border: #e8dfd5;
+      --danger: #c94a5a;
+      --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+      --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    [data-theme="slytherin"] {
+      --bg-app: #09130f;
+      --bg-surface: #102019;
+      --bg-muted: #172d23;
+      --bg-sidebar: #060d0a;
+      --text-main: #e6f3ec;
+      --text-muted: #93b5a4;
+      --text-sidebar: #d7ece1;
+      --accent: #2ecc71;
+      --accent-soft: rgba(46, 204, 113, 0.14);
+      --accent-2: #c9a227;
+      --accent-2-soft: rgba(201, 162, 39, 0.16);
+      --border: #203d30;
+      --danger: #e05a67;
+      --font-sans: 'Cormorant Garamond', Georgia, serif;
+      --font-display: 'Cinzel', Georgia, serif;
+    }
+    [data-theme="gryffindor"] {
+      --bg-app: #16090b;
+      --bg-surface: #241013;
+      --bg-muted: #33161b;
+      --bg-sidebar: #100608;
+      --text-main: #fbf0e4;
+      --text-muted: #d6b69b;
+      --text-sidebar: #f7e6cf;
+      --accent: #e05246;
+      --accent-soft: rgba(224, 82, 70, 0.16);
+      --accent-2: #f0b93b;
+      --accent-2-soft: rgba(240, 185, 59, 0.16);
+      --border: #4a2026;
+      --danger: #ff6b6b;
+      --font-sans: 'Cormorant Garamond', Georgia, serif;
+      --font-display: 'Cinzel', Georgia, serif;
+    }
+    body {
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      margin: 0;
+    }
+    .font-display { font-family: var(--font-display); }
+    .surface { background: var(--bg-surface); border: 1px solid var(--border); }
+    .muted-bg { background: var(--bg-muted); }
+    .text-muted { color: var(--text-muted); }
+    .border-theme { border-color: var(--border); }
+    .accent-text { color: var(--accent); }
+    .accent-bg { background: var(--accent); color: #fff; }
+    .accent-soft { background: var(--accent-soft); }
+    .accent-2-soft { background: var(--accent-2-soft); }
+    select, input, textarea { color: var(--text-main); }
+    select option { background: var(--bg-surface); color: var(--text-main); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const STORAGE_KEY = 'my_planner_2027_2031_v1';
+    const YEARS = [2026, 2027, 2028, 2029, 2030, 2031];
+    const WEEKDAYS = [
+      { id: 1, label: 'Mon' },
+      { id: 2, label: 'Tue' },
+      { id: 3, label: 'Wed' },
+      { id: 4, label: 'Thu' },
+      { id: 5, label: 'Fri' },
+      { id: 6, label: 'Sat' },
+      { id: 0, label: 'Sun' },
+    ];
+    const MONTHS = [
+      { id: 1, label: 'Jan' }, { id: 2, label: 'Feb' }, { id: 3, label: 'Mar' },
+      { id: 4, label: 'Apr' }, { id: 5, label: 'May' }, { id: 6, label: 'Jun' },
+      { id: 7, label: 'Jul' }, { id: 8, label: 'Aug' }, { id: 9, label: 'Sep' },
+      { id: 10, label: 'Oct' }, { id: 11, label: 'Nov' }, { id: 12, label: 'Dec' },
+    ];
+
+    const uid = (prefix = 'id') => {
+      if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+        return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+      }
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    };
+
+    const MOOD_BEANS = [
+      { id: 1, label: 'Exhausted', color: '#94a3b8', eye: 'sad', mouth: 'frown' },
+      { id: 2, label: 'Low', color: '#7dd3fc', eye: 'dot', mouth: 'flat' },
+      { id: 3, label: 'Okay', color: '#fde68a', eye: 'dot', mouth: 'smirk' },
+      { id: 4, label: 'Good', color: '#86efac', eye: 'arc', mouth: 'smile' },
+      { id: 5, label: 'Radiant', color: '#f9a8d4', eye: 'star', mouth: 'big' },
+    ];
+
+    function MoodBeanSVG({ moodId, size = 36 }) {
+      const m = MOOD_BEANS.find(x => x.id === moodId) || MOOD_BEANS[3];
+      return (
+        <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-label={m.label}>
+          <path
+            d="M12 10C18 4 33 5 39 14C45 23 41 37 31 41C21 45 9 40 7 29C5 20 7 15 12 10Z"
+            fill={m.color}
+            stroke="#2a2428"
+            strokeWidth="2.2"
+          />
+          {m.eye === 'arc' ? (
+            <>
+              <path d="M16 22Q19 19 22 22" stroke="#2a2428" strokeWidth="2.4" strokeLinecap="round" />
+              <path d="M28 22Q31 19 34 22" stroke="#2a2428" strokeWidth="2.4" strokeLinecap="round" />
+            </>
+          ) : m.eye === 'star' ? (
+            <>
+              <circle cx="19" cy="21" r="3" fill="#2a2428" />
+              <circle cx="31" cy="21" r="3" fill="#2a2428" />
+              <circle cx="14" cy="26" r="2.2" fill="#fb7185" opacity="0.7" />
+              <circle cx="36" cy="26" r="2.2" fill="#fb7185" opacity="0.7" />
+            </>
+          ) : (
+            <>
+              <circle cx="19" cy="22" r="2.6" fill="#2a2428" />
+              <circle cx="31" cy="22" r="2.6" fill="#2a2428" />
+            </>
+          )}
+          {m.mouth === 'frown' && <path d="M19 33Q25 28 31 33" stroke="#2a2428" strokeWidth="2.4" strokeLinecap="round" />}
+          {m.mouth === 'flat' && <line x1="20" y1="31" x2="30" y2="31" stroke="#2a2428" strokeWidth="2.4" strokeLinecap="round" />}
+          {m.mouth === 'smirk' && <path d="M20 31Q25 33 30 30" stroke="#2a2428" strokeWidth="2.4" strokeLinecap="round" />}
+          {m.mouth === 'smile' && <path d="M19 29Q25 35 31 29" stroke="#2a2428" strokeWidth="2.4" strokeLinecap="round" />}
+          {m.mouth === 'big' && <path d="M18 28Q25 38 32 28Z" fill="#2a2428" />}
+        </svg>
+      );
+    }
+
+    function ProgressRing({ pct, size = 64, stroke = 6, label }) {
+      const clamped = Math.min(100, Math.max(0, pct));
+      const r = (size - stroke) / 2;
+      const c = 2 * Math.PI * r;
+      const offset = c - (clamped / 100) * c;
+      return (
+        <div className="flex items-center gap-3">
+          <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90 shrink-0">
+            <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--border)" strokeWidth={stroke} />
+            <circle
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth={stroke}
+              strokeDasharray={c}
+              strokeDashoffset={offset}
+              strokeLinecap="round"
+            />
+          </svg>
+          <div>
+            <div className="text-xl font-bold leading-none">{clamped}%</div>
+            <div className="text-xs text-muted mt-1">{label}</div>
+          </div>
+        </div>
+      );
+    }
+
+    const HOLIDAYS = {
+      '01-01': "New Year's Day",
+      '04-30': 'Reunification Day',
+      '05-01': 'Labor Day',
+      '09-02': 'National Day',
+      '12-25': 'Christmas',
+    };
+
+    const todayISO = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const addDaysISO = (iso, offset) => {
+      const d = new Date(iso + 'T00:00:00');
+      d.setDate(d.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const matchesRepeat = (itemDate, targetDate, repeat, repeatDays = [], repeatMonths = []) => {
+      if (!itemDate || !targetDate) return false;
+      if (itemDate === targetDate) return true;
+      const start = new Date(itemDate + 'T00:00:00');
+      const target = new Date(targetDate + 'T00:00:00');
+      if (target < start) return false;
+      const diffDays = Math.round((target - start) / 86400000);
+      if (repeat === 'daily') return true;
+      if (repeat === 'weekly') return diffDays % 7 === 0;
+      if (repeat === 'monthly') return start.getDate() === target.getDate();
+      if (repeat === 'weekdays') return Array.isArray(repeatDays) && repeatDays.includes(target.getDay());
+      if (repeat === 'months') {
+        const mOk = Array.isArray(repeatMonths) && repeatMonths.includes(target.getMonth() + 1);
+        return mOk && start.getDate() === target.getDate();
+      }
+      return false;
+    };
+
+    const calcStreak = (logs, endDate) => {
+      let streak = 0;
+      let cursor = endDate;
+      for (let i = 0; i < 365; i++) {
+        if (logs && logs[cursor]) {
+          streak++;
+          cursor = addDaysISO(cursor, -1);
+        } else break;
+      }
+      return streak;
+    };
+
+    const daysUntilNextOccurrence = (isoDate, fromISO) => {
+      if (!isoDate) return null;
+      const [, m, d] = isoDate.split('-').map(Number);
+      const from = new Date(fromISO + 'T00:00:00');
+      let next = new Date(from.getFullYear(), m - 1, d);
+      if (next < from) next = new Date(from.getFullYear() + 1, m - 1, d);
+      return Math.round((next - from) / 86400000);
+    };
+
+    function getEmptyData() {
+      return {
+        version: 3,
+        profileName: 'Hoàng Ngân',
+        theme: 'light',
+        tasks: [],
+        events: [],
+        diary: [],
+        goals: [],
+        habits: [],
+        health: [],
+        cycleSettings: { cycleLength: 28, periodLength: 5 },
+        cycles: [],
+        calorieGoal: 1800,
+        calorieLogs: [],
+        finance: [],
+        budgets: [],
+        savingsTarget: 0,
+        meals: [],
+        shopping: [],
+        relationships: [],
+        visionBoard: [],
+      };
+    }
+
+    function getSampleData() {
+      const d = todayISO();
+      const y = Number(d.slice(0, 4));
+      return {
+        version: 3,
+        profileName: 'Hoàng Ngân',
+        theme: 'light',
+        tasks: [
+          { id: 't1', title: 'Read 20 pages of chuyên môn', date: d, priority: 'high', status: 'todo', repeat: 'daily', repeatDays: [], repeatMonths: [] },
+          { id: 't2', title: 'Desk reset', date: d, priority: 'medium', status: 'doing', repeat: 'weekdays', repeatDays: [1, 3, 5], repeatMonths: [] },
+          { id: 't3', title: 'Weekly review', date: d, priority: 'low', status: 'done', repeat: 'none', repeatDays: [], repeatMonths: [] },
+        ],
+        events: [
+          { id: 'e1', title: 'Coffee & goal review', date: d, time: '09:00', repeat: 'none', repeatDays: [], repeatMonths: [] },
+          { id: 'e2', title: 'Team sync', date: d, time: '14:30', repeat: 'weekdays', repeatDays: [1, 4], repeatMonths: [] },
+        ],
+        diary: [{ id: 'd1', date: d, mood: 4, text: 'Focused day, evening walk.' }],
+        goals: [
+          { id: 'g1', title: 'Weight goal 96kg → 75kg', year: y, mode: 'number', start: 96, current: 90, target: 75 },
+          { id: 'g2', title: 'English course', year: y, mode: 'percent', start: 0, current: 45, target: 100 },
+        ],
+        habits: [
+          { id: 'h1', name: 'Drink 2L water', logs: { [d]: true, [addDaysISO(d, -1)]: true } },
+          { id: 'h2', name: 'Sleep before 11 PM', logs: {} },
+        ],
+        health: [{ id: 'hl1', date: d, workout: 'Yoga 30m', sleep: 7.5, water: 1500, calories: 1750, symptom: '' }],
+        cycleSettings: { cycleLength: 28, periodLength: 5 },
+        cycles: [{ id: 'c1', startDate: addDaysISO(d, -10), endDate: addDaysISO(d, -5), flow: 'medium', note: '' }],
+        calorieGoal: 1800,
+        calorieLogs: [
+          { id: 'cl1', date: d, type: 'food', name: 'Oats & Greek yogurt', calories: 420 },
+          { id: 'cl2', date: d, type: 'exercise', name: 'Brisk walk', calories: 220 },
+        ],
+        finance: [
+          { id: 'f1', type: 'income', category: 'Salary', amount: 20000000, date: d, note: 'Monthly' },
+          { id: 'f2', type: 'expense', category: 'Food', amount: 3200000, date: d, note: 'Groceries' },
+        ],
+        budgets: [
+          { category: 'Food', limit: 4000000 },
+          { category: 'Shopping', limit: 2500000 },
+        ],
+        savingsTarget: 10000000,
+        meals: [{ id: 'm1', day: 'Mon', breakfast: 'Oats & yogurt', lunch: 'Brown rice + chicken', dinner: 'Salmon salad' }],
+        shopping: [
+          { id: 's1', name: 'Chicken breast', checked: false },
+          { id: 's2', name: 'Greek yogurt', checked: true },
+        ],
+        relationships: [{ id: 'r1', name: 'Mom', type: 'birthday', date: `${y}-05-12`, note: 'Order cake' }],
+        visionBoard: [
+          { id: 'v1', title: 'Da Lat flower trip', year: y, completed: true, image: '' },
+          { id: 'v2', title: 'Minimalist desk setup', year: y, completed: false, image: '' },
+        ],
+      };
+    }
+
+    function normalizeData(raw) {
+      const empty = getEmptyData();
+      if (!raw || typeof raw !== 'object') return empty;
+      const arr = v => (Array.isArray(v) ? v : []);
+      return {
+        ...empty,
+        version: Number(raw.version) || 3,
+        profileName: typeof raw.profileName === 'string' ? raw.profileName : empty.profileName,
+        theme: ['light', 'slytherin', 'gryffindor'].includes(raw.theme) ? raw.theme : 'light',
+        tasks: arr(raw.tasks),
+        events: arr(raw.events),
+        diary: arr(raw.diary),
+        goals: arr(raw.goals),
+        habits: arr(raw.habits),
+        health: arr(raw.health),
+        cycleSettings: {
+          cycleLength: Number(raw.cycleSettings?.cycleLength) || 28,
+          periodLength: Number(raw.cycleSettings?.periodLength) || 5,
+        },
+        cycles: arr(raw.cycles),
+        calorieGoal: Number(raw.calorieGoal) || 1800,
+        calorieLogs: arr(raw.calorieLogs),
+        finance: arr(raw.finance),
+        budgets: arr(raw.budgets),
+        savingsTarget: Number(raw.savingsTarget) || 0,
+        meals: arr(raw.meals),
+        shopping: arr(raw.shopping),
+        relationships: arr(raw.relationships),
+        visionBoard: arr(raw.visionBoard),
+      };
+    }
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getSampleData();
+        return normalizeData(JSON.parse(raw));
+      } catch {
+        return getEmptyData();
+      }
+    }
+
+    class ErrorBoundary extends React.Component {
+      constructor(props) {
+        super(props);
+        this.state = { error: null };
+      }
+      static getDerivedStateFromError(error) {
+        return { error };
+      }
+      render() {
+        if (this.state.error) {
+          return (
+            <div className="p-8 max-w-xl mx-auto mt-12 surface rounded-2xl">
+              <h2 className="text-xl font-bold mb-2">Display error</h2>
+              <p className="text-sm text-muted mb-4">{String(this.state.error)}</p>
+              <button
+                className="px-4 py-2 rounded-lg accent-bg text-sm"
+                onClick={() => { localStorage.removeItem(STORAGE_KEY); location.reload(); }}
+              >
+                Clear cache & reload
+              </button>
+            </div>
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+    function RepeatPicker({ repeat, setRepeat, days, setDays, months, setMonths }) {
+      const toggleItem = (arr, setArr, val) => {
+        setArr(arr.includes(val) ? arr.filter(x => x !== val) : [...arr, val]);
+      };
+      return (
+        <div className="space-y-2">
+          <select
+            value={repeat}
+            onChange={e => setRepeat(e.target.value)}
+            className="w-full px-2.5 py-2 rounded-xl border border-theme bg-transparent text-xs"
+          >
+            <option value="none">No repeat</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+            <option value="weekdays">Specific days of week</option>
+            <option value="months">Specific months of year</option>
+          </select>
+          {repeat === 'weekdays' && (
+            <div className="flex flex-wrap gap-1">
+              {WEEKDAYS.map(w => (
+                <button
+                  type="button"
+                  key={w.id}
+                  onClick={() => toggleItem(days, setDays, w.id)}
+                  className={`px-2 py-1 rounded text-[11px] border border-theme ${days.includes(w.id) ? 'accent-bg' : 'muted-bg'}`}
+                >
+                  {w.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {repeat === 'months' && (
+            <div className="flex flex-wrap gap-1">
+              {MONTHS.map(m => (
+                <button
+                  type="button"
+                  key={m.id}
+                  onClick={() => toggleItem(months, setMonths, m.id)}
+                  className={`px-2 py-1 rounded text-[11px] border border-theme ${months.includes(m.id) ? 'accent-bg' : 'muted-bg'}`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function App() {
+      const [data, setData] = useState(loadData);
+      const [tab, setTab] = useState('dashboard');
+      const [selectedDate, setSelectedDate] = useState(todayISO());
+      const [calYear, setCalYear] = useState(() => Number(todayISO().slice(0, 4)));
+      const [calMonth, setCalMonth] = useState(() => Number(todayISO().slice(5, 7)) - 1);
+      const [showResetModal, setShowResetModal] = useState(false);
+      const [sidebarOpen, setSidebarOpen] = useState(false);
+      const [searchQuery, setSearchQuery] = useState('');
+
+      // Task form
+      const [taskTitle, setTaskTitle] = useState('');
+      const [taskPriority, setTaskPriority] = useState('medium');
+      const [taskRepeat, setTaskRepeat] = useState('none');
+      const [taskDays, setTaskDays] = useState([]);
+      const [taskMonths, setTaskMonths] = useState([]);
+
+      // Event form
+      const [evTitle, setEvTitle] = useState('');
+      const [evTime, setEvTime] = useState('09:00');
+      const [evRepeat, setEvRepeat] = useState('none');
+      const [evDays, setEvDays] = useState([]);
+      const [evMonths, setEvMonths] = useState([]);
+
+      // Diary
+      const [diaryText, setDiaryText] = useState('');
+      const [diaryMood, setDiaryMood] = useState(4);
+
+      // Goals & Habits
+      const [goalTitle, setGoalTitle] = useState('');
+      const [goalMode, setGoalMode] = useState('percent');
+      const [goalStart, setGoalStart] = useState('0');
+      const [goalTarget, setGoalTarget] = useState('100');
+      const [goalCurrent, setGoalCurrent] = useState('0');
+      const [habitName, setHabitName] = useState('');
+
+      // Health sub-tab & forms
+      const [healthSubTab, setHealthSubTab] = useState('cycle');
+      const [hlWorkout, setHlWorkout] = useState('');
+      const [hlSleep, setHlSleep] = useState('7.5');
+      const [hlWater, setHlWater] = useState('1500');
+      const [hlCalories, setHlCalories] = useState('');
+      const [hlSymptom, setHlSymptom] = useState('');
+
+      // Cycle form
+      const [cycStart, setCycStart] = useState(todayISO());
+      const [cycEnd, setCycEnd] = useState('');
+      const [cycFlow, setCycFlow] = useState('medium');
+      const [cycNote, setCycNote] = useState('');
+
+      // Calorie calculator & log form
+      const [sex, setSex] = useState('female');
+      const [age, setAge] = useState('20');
+      const [heightCm, setHeightCm] = useState('152');
+      const [weightKg, setWeightKg] = useState('53');
+      const [activityMult, setActivityMult] = useState('1.375');
+      const [calType, setCalType] = useState('food');
+      const [calName, setCalName] = useState('');
+      const [calAmount, setCalAmount] = useState('');
+
+      // Finance
+      const [finType, setFinType] = useState('expense');
+      const [finCategory, setFinCategory] = useState('Food');
+      const [finAmount, setFinAmount] = useState('');
+      const [finNote, setFinNote] = useState('');
+      const [budgetCat, setBudgetCat] = useState('');
+      const [budgetLimit, setBudgetLimit] = useState('');
+
+      // Life
+      const [relName, setRelName] = useState('');
+      const [relType, setRelType] = useState('birthday');
+      const [relDate, setRelDate] = useState(todayISO());
+      const [relNote, setRelNote] = useState('');
+
+      // Vision
+      const [visionTitle, setVisionTitle] = useState('');
+      const [visionYear, setVisionYear] = useState(() => Number(todayISO().slice(0, 4)));
+      const [visionImage, setVisionImage] = useState('');
+
+      // Meals
+      const [mealDay, setMealDay] = useState('Mon');
+      const [mealB, setMealB] = useState('');
+      const [mealL, setMealL] = useState('');
+      const [mealD, setMealD] = useState('');
+      const [mealIngredients, setMealIngredients] = useState('');
+
+      useEffect(() => {
+        if (!selectedDate) return;
+        const [y, m] = selectedDate.split('-').map(Number);
+        if (y && m) { setCalYear(y); setCalMonth(m - 1); }
+      }, [selectedDate]);
+
+      useEffect(() => {
+        document.documentElement.setAttribute('data-theme', data.theme || 'light');
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+        catch (e) { console.error(e); }
+      }, [data]);
+
+      const setTheme = theme => setData(prev => ({ ...prev, theme }));
+
+      const handleVisionFile = (e, onLoaded) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => onLoaded(String(reader.result || ''));
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      };
+
+      const addTask = e => {
+        e.preventDefault();
+        if (!taskTitle.trim()) return;
+        setData(prev => ({
+          ...prev,
+          tasks: [
+            ...prev.tasks,
+            {
+              id: uid('t'),
+              title: taskTitle.trim(),
+              date: selectedDate,
+              priority: taskPriority,
+              status: 'todo',
+              repeat: taskRepeat,
+              repeatDays: taskDays,
+              repeatMonths: taskMonths,
+            },
+          ],
+        }));
+        setTaskTitle('');
+      };
+
+      const addEvent = e => {
+        e.preventDefault();
+        if (!evTitle.trim()) return;
+        setData(prev => ({
+          ...prev,
+          events: [
+            ...prev.events,
+            {
+              id: uid('e'),
+              title: evTitle.trim(),
+              date: selectedDate,
+              time: evTime,
+              repeat: evRepeat,
+              repeatDays: evDays,
+              repeatMonths: evMonths,
+            },
+          ],
+        }));
+        setEvTitle('');
+      };
+
+      const addVision = e => {
+        e.preventDefault();
+        if (!visionTitle.trim()) return;
+        setData(prev => ({
+          ...prev,
+          visionBoard: [
+            ...prev.visionBoard,
+            {
+              id: uid('v'),
+              title: visionTitle.trim(),
+              year: Number(visionYear),
+              completed: false,
+              image: visionImage.trim(),
+            },
+          ],
+        }));
+        setVisionTitle('');
+        setVisionImage('');
+      };
+
+      const updateVisionImage = (id, image) => {
+        setData(prev => ({
+          ...prev,
+          visionBoard: prev.visionBoard.map(v => (v.id === id ? { ...v, image } : v)),
+        }));
+      };
+
+      const addCycle = e => {
+        e.preventDefault();
+        if (!cycStart) return;
+        setData(prev => ({
+          ...prev,
+          cycles: [{ id: uid('c'), startDate: cycStart, endDate: cycEnd, flow: cycFlow, note: cycNote.trim() }, ...prev.cycles],
+        }));
+        setCycEnd('');
+        setCycNote('');
+      };
+
+      const addCalorieLog = e => {
+        e.preventDefault();
+        if (!calName.trim() || !Number(calAmount)) return;
+        setData(prev => ({
+          ...prev,
+          calorieLogs: [
+            { id: uid('cl'), date: selectedDate, type: calType, name: calName.trim(), calories: Number(calAmount) },
+            ...prev.calorieLogs,
+          ],
+        }));
+        setCalName('');
+        setCalAmount('');
+      };
+
+      const currentMonthPrefix = selectedDate.slice(0, 7);
+      const todayEvents = useMemo(
+        () => data.events.filter(ev => matchesRepeat(ev.date, selectedDate, ev.repeat, ev.repeatDays, ev.repeatMonths)),
+        [data.events, selectedDate]
+      );
+      const todayTasks = useMemo(
+        () => data.tasks.filter(t => matchesRepeat(t.date, selectedDate, t.repeat, t.repeatDays, t.repeatMonths)),
+        [data.tasks, selectedDate]
+      );
+      const todayDoneCount = todayTasks.filter(t => t.status === 'done').length;
+      const todayTaskPct = todayTasks.length ? Math.round((todayDoneCount / todayTasks.length) * 100) : 0;
+
+      const pendingTasks = useMemo(() => data.tasks.filter(t => t.status !== 'done'), [data.tasks]);
+      const habitsDoneCount = useMemo(
+        () => data.habits.filter(h => h.logs && h.logs[selectedDate]).length,
+        [data.habits, selectedDate]
+      );
+
+      // Cycle calculations
+      const latestCycle = useMemo(() => {
+        if (!data.cycles.length) return null;
+        return [...data.cycles].sort((a, b) => b.startDate.localeCompare(a.startDate))[0];
+      }, [data.cycles]);
+
+      const cycleStats = useMemo(() => {
+        if (!latestCycle) return null;
+        const len = Math.max(20, Number(data.cycleSettings.cycleLength) || 28);
+        const pLen = Math.max(1, Number(data.cycleSettings.periodLength) || 5);
+        const start = new Date(latestCycle.startDate + 'T00:00:00');
+        const sel = new Date(selectedDate + 'T00:00:00');
+        const dayNum = Math.floor((sel - start) / 86400000) + 1;
+        const nextPeriod = addDaysISO(latestCycle.startDate, len);
+        const ovulationDay = addDaysISO(latestCycle.startDate, len - 14);
+        const fertileStart = addDaysISO(ovulationDay, -5);
+        const daysToNext = Math.round((new Date(nextPeriod + 'T00:00:00') - sel) / 86400000);
+        let phase = 'Luteal';
+        if (dayNum >= 1 && dayNum <= pLen) phase = 'Menstrual';
+        else if (dayNum > pLen && dayNum < len - 14) phase = 'Follicular';
+        else if (dayNum >= len - 14 && dayNum <= len - 12) phase = 'Ovulation';
+        return { dayNum, nextPeriod, ovulationDay, fertileStart, daysToNext, phase };
+      }, [latestCycle, data.cycleSettings, selectedDate]);
+
+      // Calorie calculations (Mifflin-St Jeor)
+      const bmr = useMemo(() => {
+        const w = Number(weightKg) || 0;
+        const h = Number(heightCm) || 0;
+        const a = Number(age) || 0;
+        if (!w || !h || !a) return 0;
+        return Math.round(10 * w + 6.25 * h - 5 * a + (sex === 'male' ? 5 : -161));
+      }, [sex, age, heightCm, weightKg]);
+      const tdee = Math.round(bmr * (Number(activityMult) || 1.2));
+
+      const dayCalLogs = useMemo(
+        () => data.calorieLogs.filter(x => x.date === selectedDate),
+        [data.calorieLogs, selectedDate]
+      );
+      const foodCal = dayCalLogs.filter(x => x.type === 'food').reduce((s, x) => s + Number(x.calories || 0), 0);
+      const burnCal = dayCalLogs.filter(x => x.type === 'exercise').reduce((s, x) => s + Number(x.calories || 0), 0);
+      const netCal = foodCal - burnCal;
+      const calPct = Math.round((netCal / Math.max(1, data.calorieGoal)) * 100);
+
+      const monthFinance = useMemo(
+        () => data.finance.filter(f => (f.date || '').startsWith(currentMonthPrefix)),
+        [data.finance, currentMonthPrefix]
+      );
+      const incomeMonth = monthFinance.filter(f => f.type === 'income').reduce((s, f) => s + Number(f.amount || 0), 0);
+      const expenseMonth = monthFinance.filter(f => f.type === 'expense').reduce((s, f) => s + Number(f.amount || 0), 0);
+
+      const visionDone = data.visionBoard.filter(v => v.completed).length;
+      const visionPct = data.visionBoard.length ? Math.round((visionDone / data.visionBoard.length) * 100) : 0;
+
+      const q = searchQuery.trim().toLowerCase();
+      const searchResults = useMemo(() => {
+        if (!q) return [];
+        const out = [];
+        data.tasks.forEach(t => { if (t.title.toLowerCase().includes(q)) out.push({ tab: 'tasks', label: `Task: ${t.title}`, meta: t.date }); });
+        data.events.forEach(e => { if (e.title.toLowerCase().includes(q)) out.push({ tab: 'calendar', label: `Event: ${e.title}`, meta: e.date }); });
+        data.diary.forEach(d => { if (d.text.toLowerCase().includes(q)) out.push({ tab: 'diary', label: `Diary: ${d.text.slice(0, 50)}`, meta: d.date }); });
+        data.visionBoard.forEach(v => { if (v.title.toLowerCase().includes(q)) out.push({ tab: 'vision', label: `Vision: ${v.title}`, meta: String(v.year) }); });
+        return out.slice(0, 10);
+      }, [q, data]);
+
+      const navItems = [
+        { id: 'dashboard', label: 'At a glance' },
+        { id: 'calendar', label: 'Calendar' },
+        { id: 'tasks', label: 'Tasks & Kanban' },
+        { id: 'diary', label: 'Diary' },
+        { id: 'goals', label: 'Goals & Habits' },
+        { id: 'health', label: 'Health' },
+        { id: 'finance', label: 'Finance' },
+        { id: 'meals', label: 'Meals & Shopping' },
+        { id: 'life', label: 'Relationships' },
+        { id: 'vision', label: 'Vision Board' },
+        { id: 'settings', label: 'Settings' },
+      ];
+
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const firstDayOffset = (new Date(calYear, calMonth, 1).getDay() + 6) % 7;
+
+      const exportJSON = () => {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `my-planner-${todayISO()}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      const importJSON = e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+            setData(normalizeData(parsed));
+          } catch {
+            alert('Invalid JSON backup.');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      };
+
+      return (
+        <div className="min-h-screen flex relative">
+          {sidebarOpen && <div className="fixed inset-0 bg-black/40 z-30 md:hidden" onClick={() => setSidebarOpen(false)} />}
+
+          <aside
+            className={`fixed md:static inset-y-0 left-0 z-40 w-60 shrink-0 p-4 flex flex-col gap-1 transition-transform ${
+              sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+            }`}
+            style={{ background: 'var(--bg-sidebar)', color: 'var(--text-sidebar)' }}
+          >
+            <div className="px-2 py-3 mb-2 border-b border-white/10 flex items-center justify-between">
+              <div>
+                <div className="text-xs uppercase tracking-widest opacity-60">{data.profileName || 'Planner'}</div>
+                <div className="font-display text-xl font-bold mt-0.5">My planner</div>
+              </div>
+              <button className="md:hidden text-lg px-2" onClick={() => setSidebarOpen(false)}>×</button>
+            </div>
+            {navItems.map(item => (
+              <button
+                key={item.id}
+                onClick={() => { setTab(item.id); setSidebarOpen(false); }}
+                className={`text-left px-3 py-2 rounded-xl text-sm transition ${
+                  tab === item.id ? 'bg-white/15 font-semibold' : 'opacity-75 hover:opacity-100 hover:bg-white/5'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </aside>
+
+          <div className="flex-1 flex flex-col min-w-0">
+            <header className="px-4 md:px-6 py-3 border-b border-theme flex flex-wrap items-center justify-between gap-3 surface">
+              <div className="flex items-center gap-2">
+                <button className="md:hidden px-2.5 py-1.5 rounded-lg muted-bg text-sm" onClick={() => setSidebarOpen(true)}>☰</button>
+                <input
+                  type="date"
+                  min="2026-01-01"
+                  max="2031-12-31"
+                  value={selectedDate}
+                  onChange={e => setSelectedDate(e.target.value)}
+                  className="text-xs px-2.5 py-1.5 rounded-lg border border-theme bg-transparent"
+                />
+                <div className="relative hidden sm:block">
+                  <input
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    placeholder="Search..."
+                    className="text-xs px-3 py-1.5 rounded-lg border border-theme bg-transparent w-44"
+                  />
+                  {searchResults.length > 0 && (
+                    <div className="absolute left-0 top-full mt-1 w-72 surface rounded-xl shadow-lg p-2 z-50 space-y-1">
+                      {searchResults.map((r, i) => (
+                        <button
+                          key={i}
+                          onClick={() => { setTab(r.tab); setSearchQuery(''); }}
+                          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[var(--bg-muted)] text-xs flex justify-between gap-2"
+                        >
+                          <span className="truncate">{r.label}</span>
+                          <span className="text-muted shrink-0">{r.meta}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 muted-bg p-1 rounded-xl border border-theme">
+                {[
+                  { id: 'light', label: 'Light Pastel' },
+                  { id: 'slytherin', label: 'Slytherin' },
+                  { id: 'gryffindor', label: 'Gryffindor' },
+                ].map(t => (
+                  <button
+                    key={t.id}
+                    onClick={() => setTheme(t.id)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                      data.theme === t.id ? 'accent-bg' : 'text-muted hover:text-[var(--text-main)]'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            </header>
+
+            <main className="p-4 md:p-6 max-w-6xl w-full mx-auto space-y-6">
+              {tab === 'dashboard' && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h1 className="font-display text-3xl font-bold">Hello, {data.profileName || 'Hoàng Ngân'} ✨</h1>
+                      <p className="text-sm text-muted mt-1">Overview for {selectedDate}</p>
+                    </div>
+                    <div className="p-3 px-4 rounded-2xl surface">
+                      <ProgressRing pct={todayTaskPct} label={`Tasks done (${todayDoneCount}/${todayTasks.length})`} />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                    <div className="p-4 rounded-2xl accent-soft border border-theme">
+                      <div className="text-xs uppercase text-muted">Events today</div>
+                      <div className="text-2xl font-bold mt-1">{todayEvents.length}</div>
+                    </div>
+                    <div className="p-4 rounded-2xl surface">
+                      <div className="text-xs uppercase text-muted">Open to-dos</div>
+                      <div className="text-2xl font-bold mt-1">{pendingTasks.length}</div>
+                    </div>
+                    <div className="p-4 rounded-2xl surface">
+                      <div className="text-xs uppercase text-muted">Habits today</div>
+                      <div className="text-2xl font-bold mt-1">{habitsDoneCount}/{data.habits.length}</div>
+                    </div>
+                    <div className="p-4 rounded-2xl surface">
+                      <div className="text-xs uppercase text-muted">Net calories</div>
+                      <div className="text-2xl font-bold mt-1">{netCal} kcal</div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-2 space-y-5">
+                      <section className="p-5 rounded-2xl surface space-y-4">
+                        <div className="flex items-center justify-between">
+                          <h2 className="font-bold text-lg">Today's tasks & events</h2>
+                          <span className="text-xs text-muted">{todayTasks.length} tasks · {todayEvents.length} events</span>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="text-xs uppercase text-muted font-semibold">Tasks</div>
+                          {todayTasks.length === 0 ? (
+                            <p className="text-xs text-muted muted-bg p-3 rounded-xl">
+                              No tasks scheduled for today. Add them in{' '}
+                              <button className="underline accent-text" onClick={() => setTab('tasks')}>Tasks & Kanban</button>.
+                            </p>
+                          ) : (
+                            todayTasks.map(t => (
+                              <div key={t.id} className="flex items-center justify-between p-3 rounded-xl muted-bg text-sm">
+                                <label className="flex items-center gap-2.5 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={t.status === 'done'}
+                                    onChange={() =>
+                                      setData(prev => ({
+                                        ...prev,
+                                        tasks: prev.tasks.map(x => (x.id === t.id ? { ...x, status: x.status === 'done' ? 'todo' : 'done' } : x)),
+                                      }))
+                                    }
+                                  />
+                                  <span className={t.status === 'done' ? 'line-through opacity-60' : ''}>{t.title}</span>
+                                </label>
+                                <span className="text-xs text-muted">{t.priority}</span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="text-xs uppercase text-muted font-semibold">Events</div>
+                          {todayEvents.length === 0 ? (
+                            <p className="text-xs text-muted muted-bg p-3 rounded-xl">
+                              No events scheduled for today. Add them in{' '}
+                              <button className="underline accent-text" onClick={() => setTab('calendar')}>Calendar</button>.
+                            </p>
+                          ) : (
+                            todayEvents.map(ev => (
+                              <div key={ev.id} className="flex items-center justify-between p-3 rounded-xl muted-bg text-sm">
+                                <span className="font-medium">{ev.title}</span>
+                                <span className="text-xs text-muted">{ev.time || 'All day'}</span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </section>
+
+                      <section className="p-5 rounded-2xl surface space-y-3">
+                        <h2 className="font-bold text-lg">Habits today</h2>
+                        <div className="grid sm:grid-cols-2 gap-2.5">
+                          {data.habits.map(h => {
+                            const done = Boolean(h.logs && h.logs[selectedDate]);
+                            return (
+                              <button
+                                key={h.id}
+                                onClick={() =>
+                                  setData(prev => ({
+                                    ...prev,
+                                    habits: prev.habits.map(x =>
+                                      x.id === h.id ? { ...x, logs: { ...(x.logs || {}), [selectedDate]: !done } } : x
+                                    ),
+                                  }))
+                                }
+                                className={`p-3 rounded-xl border border-theme flex items-center justify-between text-sm ${done ? 'accent-soft font-semibold' : 'muted-bg'}`}
+                              >
+                                <div>
+                                  <div>{h.name}</div>
+                                  <div className="text-[11px] text-muted">Streak: {calcStreak(h.logs, selectedDate)}d</div>
+                                </div>
+                                <span>{done ? '✓' : '○'}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    </div>
+
+                    <div className="space-y-5">
+                      <section className="p-4 rounded-2xl surface">
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="font-bold text-sm">{calMonth + 1}/{calYear}</span>
+                          <div className="flex gap-1">
+                            <button
+                              className="px-2 py-0.5 rounded muted-bg text-xs"
+                              onClick={() => {
+                                if (calMonth === 0) { setCalMonth(11); setCalYear(y => Math.max(2026, y - 1)); }
+                                else setCalMonth(m => m - 1);
+                              }}
+                            >‹</button>
+                            <button
+                              className="px-2 py-0.5 rounded muted-bg text-xs"
+                              onClick={() => {
+                                if (calMonth === 11) { setCalMonth(0); setCalYear(y => Math.min(2031, y + 1)); }
+                                else setCalMonth(m => m + 1);
+                              }}
+                            >›</button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-muted mb-1">
+                          {['M','T','W','T','F','S','S'].map((d, i) => <div key={i}>{d}</div>)}
+                        </div>
+                        <div className="grid grid-cols-7 gap-1 text-center text-xs">
+                          {Array.from({ length: firstDayOffset }).map((_, i) => <div key={'e'+i} />)}
+                          {Array.from({ length: daysInMonth }).map((_, i) => {
+                            const day = i + 1;
+                            const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                            return (
+                              <button
+                                key={iso}
+                                onClick={() => setSelectedDate(iso)}
+                                className={`py-1.5 rounded-lg ${iso === selectedDate ? 'accent-bg font-bold' : 'hover:bg-[var(--bg-muted)]'}`}
+                              >
+                                {day}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {tab === 'calendar' && (
+                <div className="space-y-5">
+                  <section className="p-5 md:p-6 rounded-2xl surface space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h2 className="text-xl font-bold">Calendar — {calMonth + 1}/{calYear}</h2>
+                      <div className="flex flex-wrap gap-1.5">
+                        {YEARS.map(y => (
+                          <button key={y} onClick={() => setCalYear(y)} className={`px-3 py-1 rounded-lg text-xs ${calYear === y ? 'accent-bg' : 'muted-bg'}`}>
+                            {y}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-muted">
+                      {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => <div key={d}>{d}</div>)}
+                    </div>
+                    <div className="grid grid-cols-7 gap-2">
+                      {Array.from({ length: firstDayOffset }).map((_, i) => <div key={'b'+i} />)}
+                      {Array.from({ length: daysInMonth }).map((_, i) => {
+                        const day = i + 1;
+                        const mmdd = `${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                        const iso = `${calYear}-${mmdd}`;
+                        const holiday = HOLIDAYS[mmdd];
+                        const hasEv = data.events.some(ev => matchesRepeat(ev.date, iso, ev.repeat, ev.repeatDays, ev.repeatMonths));
+                        return (
+                          <button
+                            key={iso}
+                            onClick={() => setSelectedDate(iso)}
+                            className={`p-2 rounded-xl border border-theme text-left min-h-[72px] ${
+                              selectedDate === iso ? 'accent-soft border-[var(--accent)]' : 'surface'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold">{day}</span>
+                              {hasEv && <span className="w-2 h-2 rounded-full accent-bg inline-block" />}
+                            </div>
+                            {holiday && <div className="text-[10px] mt-1 accent-text font-medium leading-tight">{holiday}</div>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  <section className="p-5 rounded-2xl surface space-y-3">
+                    <h3 className="font-bold">Events on {selectedDate}</h3>
+                    <form onSubmit={addEvent} className="grid sm:grid-cols-3 gap-2">
+                      <input value={evTitle} onChange={e => setEvTitle(e.target.value)} placeholder="Event title..." className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <input type="time" value={evTime} onChange={e => setEvTime(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <button className="px-4 py-2 rounded-xl accent-bg text-sm">Add event</button>
+                      <div className="sm:col-span-3">
+                        <RepeatPicker
+                          repeat={evRepeat} setRepeat={setEvRepeat}
+                          days={evDays} setDays={setEvDays}
+                          months={evMonths} setMonths={setEvMonths}
+                        />
+                      </div>
+                    </form>
+                    <div className="space-y-2">
+                      {todayEvents.map(ev => (
+                        <div key={ev.id} className="p-3 rounded-xl muted-bg flex items-center justify-between text-sm">
+                          <div>
+                            <span className="font-semibold">{ev.title}</span>
+                            <span className="text-xs text-muted ml-2">{ev.time} · {ev.repeat}</span>
+                          </div>
+                          <button onClick={() => setData(prev => ({ ...prev, events: prev.events.filter(x => x.id !== ev.id) }))} className="text-xs text-red-500">Delete</button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {tab === 'tasks' && (
+                <section className="space-y-4">
+                  <form onSubmit={addTask} className="p-4 rounded-2xl surface space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                      <input value={taskTitle} onChange={e => setTaskTitle(e.target.value)} placeholder="New task title..." className="flex-1 min-w-[180px] px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <select value={taskPriority} onChange={e => setTaskPriority(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm">
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                      </select>
+                      <button className="px-4 py-2 rounded-xl accent-bg text-sm">Add</button>
+                    </div>
+                    <RepeatPicker
+                      repeat={taskRepeat} setRepeat={setTaskRepeat}
+                      days={taskDays} setDays={setTaskDays}
+                      months={taskMonths} setMonths={setTaskMonths}
+                    />
+                  </form>
+                  <div className="grid md:grid-cols-3 gap-4">
+                    {[
+                      { key: 'todo', title: 'To do' },
+                      { key: 'doing', title: 'Doing' },
+                      { key: 'done', title: 'Done' },
+                    ].map(col => (
+                      <div key={col.key} className="p-4 rounded-2xl surface space-y-2.5">
+                        <h3 className="font-bold text-sm uppercase text-muted">{col.title}</h3>
+                        {data.tasks.filter(t => t.status === col.key).map(t => (
+                          <div key={t.id} className="p-3 rounded-xl muted-bg space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="text-sm font-medium">{t.title}</div>
+                              <button onClick={() => setData(prev => ({ ...prev, tasks: prev.tasks.filter(x => x.id !== t.id) }))} className="text-xs text-muted hover:text-red-500">Delete</button>
+                            </div>
+                            <div className="text-[11px] text-muted">{t.date} · {t.priority} · {t.repeat}</div>
+                            <div className="flex gap-1.5">
+                              {['todo', 'doing', 'done'].map(st => (
+                                <button
+                                  key={st}
+                                  onClick={() => setData(prev => ({ ...prev, tasks: prev.tasks.map(x => (x.id === t.id ? { ...x, status: st } : x)) }))}
+                                  className={`px-2 py-0.5 rounded text-[11px] ${t.status === st ? 'accent-bg' : 'surface'}`}
+                                >
+                                  {st}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {tab === 'diary' && (
+                <section className="p-6 rounded-2xl surface space-y-5">
+                  <h2 className="text-xl font-bold">Diary & Mood Beans</h2>
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      if (!diaryText.trim()) return;
+                      setData(prev => ({ ...prev, diary: [{ id: uid('d'), date: selectedDate, mood: diaryMood, text: diaryText.trim() }, ...prev.diary] }));
+                      setDiaryText('');
+                    }}
+                    className="space-y-4"
+                  >
+                    <div className="flex flex-wrap items-center gap-3">
+                      {MOOD_BEANS.map(m => (
+                        <button
+                          type="button"
+                          key={m.id}
+                          onClick={() => setDiaryMood(m.id)}
+                          className={`p-2 rounded-2xl border transition flex flex-col items-center gap-1 ${
+                            diaryMood === m.id ? 'border-[var(--accent)] accent-soft scale-105' : 'border-theme opacity-75'
+                          }`}
+                        >
+                          <MoodBeanSVG moodId={m.id} size={38} />
+                          <span className="text-[11px]">{m.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <textarea rows={4} value={diaryText} onChange={e => setDiaryText(e.target.value)} placeholder="Write about today..." className="w-full p-3 rounded-xl border border-theme bg-transparent text-sm" />
+                    <button className="px-5 py-2 rounded-xl accent-bg text-sm font-medium">Save entry</button>
+                  </form>
+                  <div className="space-y-3">
+                    {data.diary.map(entry => (
+                      <div key={entry.id} className="p-4 rounded-xl muted-bg flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3">
+                          <MoodBeanSVG moodId={entry.mood} size={34} />
+                          <div>
+                            <div className="text-xs text-muted">{entry.date}</div>
+                            <p className="text-sm mt-1 whitespace-pre-wrap">{entry.text}</p>
+                          </div>
+                        </div>
+                        <button onClick={() => setData(prev => ({ ...prev, diary: prev.diary.filter(x => x.id !== entry.id) }))} className="text-xs text-muted hover:text-red-500">Delete</button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {tab === 'goals' && (
+                <div className="space-y-6">
+                  <section className="p-6 rounded-2xl surface space-y-4">
+                    <h2 className="text-xl font-bold">Goals</h2>
+                    <form
+                      onSubmit={e => {
+                        e.preventDefault();
+                        if (!goalTitle.trim()) return;
+                        setData(prev => ({
+                          ...prev,
+                          goals: [...prev.goals, { id: uid('g'), title: goalTitle.trim(), year: calYear, mode: goalMode, start: Number(goalStart) || 0, current: Number(goalCurrent) || 0, target: Number(goalTarget) || 100 }],
+                        }));
+                        setGoalTitle('');
+                      }}
+                      className="grid sm:grid-cols-6 gap-2"
+                    >
+                      <input value={goalTitle} onChange={e => setGoalTitle(e.target.value)} placeholder="Goal title..." className="sm:col-span-2 px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <select value={goalMode} onChange={e => setGoalMode(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm">
+                        <option value="percent">Percent</option>
+                        <option value="number">Number</option>
+                      </select>
+                      <input type="number" value={goalStart} onChange={e => setGoalStart(e.target.value)} placeholder="Start" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <input type="number" value={goalTarget} onChange={e => setGoalTarget(e.target.value)} placeholder="Target" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <button className="px-4 py-2 rounded-xl accent-bg text-sm">Add</button>
+                    </form>
+                    <div className="space-y-3">
+                      {data.goals.map(g => {
+                        const pct = g.mode === 'percent'
+                          ? Math.min(100, Math.max(0, Math.round(Number(g.current) || 0)))
+                          : Math.min(100, Math.max(0, Math.round((((Number(g.current) || 0) - (Number(g.start) || 0)) / ((Number(g.target) || 100) - (Number(g.start) || 0) || 1)) * 100)));
+                        return (
+                          <div key={g.id} className="p-4 rounded-xl muted-bg space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <div className="font-semibold text-sm">{g.title} ({g.year})</div>
+                                <div className="text-xs text-muted">{g.current} / {g.target} ({pct}%)</div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  value={g.current}
+                                  onChange={e => setData(prev => ({ ...prev, goals: prev.goals.map(x => (x.id === g.id ? { ...x, current: Number(e.target.value) } : x)) }))}
+                                  className="w-20 px-2 py-1 rounded-lg border border-theme bg-transparent text-xs"
+                                />
+                                <button onClick={() => setData(prev => ({ ...prev, goals: prev.goals.filter(x => x.id !== g.id) }))} className="text-xs text-red-500">Delete</button>
+                              </div>
+                            </div>
+                            <div className="w-full h-2.5 rounded-full surface overflow-hidden">
+                              <div className="h-full accent-bg" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  <section className="p-6 rounded-2xl surface space-y-4">
+                    <h2 className="text-xl font-bold">Habits</h2>
+                    <form
+                      onSubmit={e => {
+                        e.preventDefault();
+                        if (!habitName.trim()) return;
+                        setData(prev => ({ ...prev, habits: [...prev.habits, { id: uid('h'), name: habitName.trim(), logs: {} }] }));
+                        setHabitName('');
+                      }}
+                      className="flex gap-2"
+                    >
+                      <input value={habitName} onChange={e => setHabitName(e.target.value)} placeholder="New habit..." className="flex-1 px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <button className="px-4 py-2 rounded-xl accent-bg text-sm">Add</button>
+                    </form>
+                    <div className="space-y-2">
+                      {data.habits.map(h => (
+                        <div key={h.id} className="p-3.5 rounded-xl muted-bg flex items-center justify-between text-sm">
+                          <div>
+                            <div className="font-semibold">{h.name}</div>
+                            <div className="text-xs text-muted">Streak: {calcStreak(h.logs, selectedDate)} days</div>
+                          </div>
+                          <button onClick={() => setData(prev => ({ ...prev, habits: prev.habits.filter(x => x.id !== h.id) }))} className="text-xs text-red-500">Delete</button>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {tab === 'health' && (
+                <section className="p-6 rounded-2xl surface space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-xl font-bold">Health</h2>
+                    <div className="flex gap-1 muted-bg p-1 rounded-xl border border-theme">
+                      {[
+                        { id: 'cycle', label: 'Cycle Tracker' },
+                        { id: 'calories', label: 'Calorie Tracker' },
+                        { id: 'logs', label: 'Daily Logs' },
+                      ].map(sub => (
+                        <button
+                          key={sub.id}
+                          onClick={() => setHealthSubTab(sub.id)}
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold ${healthSubTab === sub.id ? 'accent-bg' : 'text-muted'}`}
+                        >
+                          {sub.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {healthSubTab === 'cycle' && (
+                    <div className="space-y-5">
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        <div className="p-4 rounded-xl muted-bg space-y-2">
+                          <div className="text-xs font-semibold uppercase text-muted">Cycle settings</div>
+                          <div className="flex gap-3 text-sm">
+                            <label className="flex-1">
+                              <span className="text-xs text-muted">Cycle length</span>
+                              <input
+                                type="number"
+                                value={data.cycleSettings.cycleLength}
+                                onChange={e => setData(prev => ({ ...prev, cycleSettings: { ...prev.cycleSettings, cycleLength: Number(e.target.value) || 28 } }))}
+                                className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-theme bg-transparent"
+                              />
+                            </label>
+                            <label className="flex-1">
+                              <span className="text-xs text-muted">Period days</span>
+                              <input
+                                type="number"
+                                value={data.cycleSettings.periodLength}
+                                onChange={e => setData(prev => ({ ...prev, cycleSettings: { ...prev.cycleSettings, periodLength: Number(e.target.value) || 5 } }))}
+                                className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-theme bg-transparent"
+                              />
+                            </label>
+                          </div>
+                        </div>
+
+                        <div className="p-4 rounded-xl accent-soft border border-theme space-y-1">
+                          {cycleStats ? (
+                            <>
+                              <div className="text-xs uppercase text-muted">Current phase</div>
+                              <div className="text-xl font-bold">{cycleStats.phase} · Day {cycleStats.dayNum}</div>
+                              <div className="text-xs text-muted">Next period: {cycleStats.nextPeriod} ({cycleStats.daysToNext}d)</div>
+                              <div className="text-xs text-muted">Ovulation: {cycleStats.ovulationDay} · Fertile from: {cycleStats.fertileStart}</div>
+                            </>
+                          ) : (
+                            <div className="text-sm text-muted">Log a period start date to calculate predictions.</div>
+                          )}
+                        </div>
+                      </div>
+
+                      <form onSubmit={addCycle} className="grid sm:grid-cols-5 gap-2">
+                        <input type="date" value={cycStart} onChange={e => setCycStart(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                        <input type="date" value={cycEnd} onChange={e => setCycEnd(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                        <select value={cycFlow} onChange={e => setCycFlow(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm">
+                          <option value="light">Light</option>
+                          <option value="medium">Medium</option>
+                          <option value="heavy">Heavy</option>
+                        </select>
+                        <input value={cycNote} onChange={e => setCycNote(e.target.value)} placeholder="Symptoms / note" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                        <button className="px-4 py-2 rounded-xl accent-bg text-sm">Log period</button>
+                      </form>
+
+                      <div className="space-y-2">
+                        {data.cycles.map(c => (
+                          <div key={c.id} className="p-3.5 rounded-xl muted-bg flex items-center justify-between text-sm">
+                            <div>
+                              <span className="font-semibold">{c.startDate}</span>
+                              {c.endDate && <span className="text-muted"> → {c.endDate}</span>}
+                              <span className="text-xs text-muted ml-2">({c.flow}{c.note ? ` · ${c.note}` : ''})</span>
+                            </div>
+                            <button onClick={() => setData(prev => ({ ...prev, cycles: prev.cycles.filter(x => x.id !== c.id) }))} className="text-xs text-red-500">Delete</button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {healthSubTab === 'calories' && (
+                    <div className="space-y-5">
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div className="p-4 rounded-xl muted-bg space-y-2">
+                          <div className="text-xs font-semibold uppercase text-muted">BMR / TDEE Calculator (Mifflin-St Jeor)</div>
+                          <div className="grid grid-cols-2 gap-2 text-xs">
+                            <select value={sex} onChange={e => setSex(e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-theme bg-transparent">
+                              <option value="female">Female</option>
+                              <option value="male">Male</option>
+                            </select>
+                            <input type="number" value={age} onChange={e => setAge(e.target.value)} placeholder="Age" className="px-2.5 py-1.5 rounded-lg border border-theme bg-transparent" />
+                            <input type="number" value={heightCm} onChange={e => setHeightCm(e.target.value)} placeholder="Height (cm)" className="px-2.5 py-1.5 rounded-lg border border-theme bg-transparent" />
+                            <input type="number" value={weightKg} onChange={e => setWeightKg(e.target.value)} placeholder="Weight (kg)" className="px-2.5 py-1.5 rounded-lg border border-theme bg-transparent" />
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-1">
+                            <select value={activityMult} onChange={e => setActivityMult(e.target.value)} className="px-2.5 py-1.5 rounded-lg border border-theme bg-transparent text-xs">
+                              <option value="1.2">Sedentary (1.2)</option>
+                              <option value="1.375">Light (1.375)</option>
+                              <option value="1.55">Moderate (1.55)</option>
+                              <option value="1.725">Active (1.725)</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => setData(prev => ({ ...prev, calorieGoal: tdee }))}
+                              className="px-3 py-1.5 rounded-lg accent-bg text-xs font-medium"
+                            >
+                              Set goal: {tdee}
+                            </button>
+                          </div>
+                          <div className="text-xs text-muted">BMR: {bmr} kcal · TDEE: {tdee} kcal</div>
+                        </div>
+
+                        <div className="p-4 rounded-xl surface space-y-2">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="font-semibold">Net: {netCal} / {data.calorieGoal} kcal</span>
+                            <span className="text-xs text-muted">{calPct}%</span>
+                          </div>
+                          <div className="w-full h-3 rounded-full muted-bg overflow-hidden">
+                            <div
+                              className="h-full transition-all"
+                              style={{ width: `${Math.min(100, Math.max(0, calPct))}%`, background: calPct > 100 ? 'var(--danger)' : 'var(--accent)' }}
+                            />
+                          </div>
+                          <div className="text-xs text-muted">Food: +{foodCal} kcal · Exercise: -{burnCal} kcal</div>
+                          <label className="text-xs text-muted flex items-center gap-2 pt-1">
+                            Daily goal:
+                            <input
+                              type="number"
+                              value={data.calorieGoal}
+                              onChange={e => setData(prev => ({ ...prev, calorieGoal: Number(e.target.value) || 0 }))}
+                              className="w-24 px-2 py-1 rounded border border-theme bg-transparent"
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      <form onSubmit={addCalorieLog} className="grid sm:grid-cols-4 gap-2">
+                        <select value={calType} onChange={e => setCalType(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm">
+                          <option value="food">Food (+)</option>
+                          <option value="exercise">Exercise (-)</option>
+                        </select>
+                        <input value={calName} onChange={e => setCalName(e.target.value)} placeholder="Item / workout" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                        <input type="number" value={calAmount} onChange={e => setCalAmount(e.target.value)} placeholder="kcal" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                        <button className="px-4 py-2 rounded-xl accent-bg text-sm">Add log</button>
+                      </form>
+
+                      <div className="space-y-2">
+                        {dayCalLogs.map(x => (
+                          <div key={x.id} className="p-3 rounded-xl muted-bg flex items-center justify-between text-sm">
+                            <span>{x.name} <span className="text-xs text-muted">({x.type})</span></span>
+                            <div className="flex items-center gap-3">
+                              <span className="font-semibold">{x.type === 'food' ? '+' : '-'}{x.calories} kcal</span>
+                              <button onClick={() => setData(prev => ({ ...prev, calorieLogs: prev.calorieLogs.filter(i => i.id !== x.id) }))} className="text-xs text-red-500">Delete</button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {healthSubTab === 'logs' && (
+                    <div className="space-y-4">
+                      <form
+                        onSubmit={e => {
+                          e.preventDefault();
+                          setData(prev => ({
+                            ...prev,
+                            health: [
+                              { id: uid('hl'), date: selectedDate, workout: hlWorkout.trim(), sleep: Number(hlSleep) || 0, water: Number(hlWater) || 0, calories: Number(hlCalories) || 0, symptom: hlSymptom.trim() },
+                              ...prev.health,
+                            ],
+                          }));
+                          setHlWorkout(''); setHlCalories(''); setHlSymptom('');
+                        }}
+                        className="grid sm:grid-cols-6 gap-2"
+                      >
+                        <input value={hlWorkout} onChange={e => setHlWorkout(e.target.value)} placeholder="Workout" className="sm:col-span-2 px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                        <input type="number" step="0.5" value={hlSleep} onChange={e => setHlSleep(e.target.value)} placeholder="Sleep (h)" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                        <input type="number" value={hlWater} onChange={e => setHlWater(e.target.value)} placeholder="Water (ml)" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                        <input type="number" value={hlCalories} onChange={e => setHlCalories(e.target.value)} placeholder="kcal" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                        <button className="px-4 py-2 rounded-xl accent-bg text-sm">Save</button>
+                        <input value={hlSymptom} onChange={e => setHlSymptom(e.target.value)} placeholder="Symptoms / notes" className="sm:col-span-6 px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      </form>
+                      <div className="space-y-2">
+                        {data.health.map(h => (
+                          <div key={h.id} className="p-3.5 rounded-xl muted-bg flex items-center justify-between text-sm">
+                            <div>
+                              <div className="font-semibold">{h.date} — {h.workout || 'Rest'}</div>
+                              <div className="text-xs text-muted">Sleep: {h.sleep}h · Water: {h.water}ml · kcal: {h.calories} {h.symptom ? `· ${h.symptom}` : ''}</div>
+                            </div>
+                            <button onClick={() => setData(prev => ({ ...prev, health: prev.health.filter(x => x.id !== h.id) }))} className="text-xs text-red-500">Delete</button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {tab === 'finance' && (
+                <div className="space-y-6">
+                  <section className="p-6 rounded-2xl surface space-y-4">
+                    <h2 className="text-xl font-bold">Finance — {currentMonthPrefix}</h2>
+                    <div className="grid sm:grid-cols-3 gap-3 text-sm">
+                      <div className="p-4 rounded-xl accent-2-soft border border-theme">
+                        <div className="text-xs text-muted">Income</div>
+                        <div className="text-lg font-bold mt-1">{incomeMonth.toLocaleString('en-US')}</div>
+                      </div>
+                      <div className="p-4 rounded-xl surface">
+                        <div className="text-xs text-muted">Expense</div>
+                        <div className="text-lg font-bold mt-1">{expenseMonth.toLocaleString('en-US')}</div>
+                      </div>
+                      <div className="p-4 rounded-xl accent-soft border border-theme">
+                        <div className="text-xs text-muted">Balance</div>
+                        <div className="text-lg font-bold mt-1">{(incomeMonth - expenseMonth).toLocaleString('en-US')}</div>
+                      </div>
+                    </div>
+                    <form
+                      onSubmit={e => {
+                        e.preventDefault();
+                        if (!Number(finAmount)) return;
+                        setData(prev => ({
+                          ...prev,
+                          finance: [{ id: uid('f'), type: finType, category: finCategory.trim() || 'Other', amount: Number(finAmount), date: selectedDate, note: finNote.trim() }, ...prev.finance],
+                        }));
+                        setFinAmount(''); setFinNote('');
+                      }}
+                      className="grid sm:grid-cols-5 gap-2"
+                    >
+                      <select value={finType} onChange={e => setFinType(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm">
+                        <option value="expense">Expense</option>
+                        <option value="income">Income</option>
+                      </select>
+                      <input value={finCategory} onChange={e => setFinCategory(e.target.value)} placeholder="Category" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <input type="number" value={finAmount} onChange={e => setFinAmount(e.target.value)} placeholder="Amount" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <input value={finNote} onChange={e => setFinNote(e.target.value)} placeholder="Note" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <button className="px-4 py-2 rounded-xl accent-bg text-sm">Add</button>
+                    </form>
+                    <div className="space-y-2">
+                      {monthFinance.map(f => (
+                        <div key={f.id} className="p-3 rounded-xl muted-bg flex items-center justify-between text-sm">
+                          <span>{f.category} <span className="text-xs text-muted">{f.date} {f.note ? `· ${f.note}` : ''}</span></span>
+                          <div className="flex items-center gap-3">
+                            <span className={f.type === 'income' ? 'text-emerald-500 font-semibold' : 'text-rose-500 font-semibold'}>
+                              {f.type === 'income' ? '+' : '-'}{Number(f.amount).toLocaleString('en-US')}
+                            </span>
+                            <button onClick={() => setData(prev => ({ ...prev, finance: prev.finance.filter(x => x.id !== f.id) }))} className="text-xs text-red-500">Delete</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <section className="p-6 rounded-2xl surface space-y-3">
+                    <h3 className="font-bold">Category budgets</h3>
+                    <form
+                      onSubmit={e => {
+                        e.preventDefault();
+                        if (!budgetCat.trim() || !Number(budgetLimit)) return;
+                        setData(prev => {
+                          const exists = prev.budgets.some(b => b.category.toLowerCase() === budgetCat.trim().toLowerCase());
+                          const budgets = exists
+                            ? prev.budgets.map(b => (b.category.toLowerCase() === budgetCat.trim().toLowerCase() ? { ...b, limit: Number(budgetLimit) } : b))
+                            : [...prev.budgets, { category: budgetCat.trim(), limit: Number(budgetLimit) }];
+                          return { ...prev, budgets };
+                        });
+                        setBudgetCat(''); setBudgetLimit('');
+                      }}
+                      className="flex flex-wrap gap-2"
+                    >
+                      <input value={budgetCat} onChange={e => setBudgetCat(e.target.value)} placeholder="Category" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <input type="number" value={budgetLimit} onChange={e => setBudgetLimit(e.target.value)} placeholder="Limit" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <button className="px-4 py-2 rounded-xl accent-bg text-sm">Save</button>
+                    </form>
+                    {data.budgets.map(b => {
+                      const spent = monthFinance.filter(f => f.type === 'expense' && f.category.toLowerCase() === b.category.toLowerCase()).reduce((s, f) => s + Number(f.amount || 0), 0);
+                      const pct = Math.round((spent / Math.max(1, b.limit)) * 100);
+                      return (
+                        <div key={b.category} className="p-3 rounded-xl muted-bg space-y-1 text-sm">
+                          <div className="flex justify-between">
+                            <span className="font-semibold">{b.category}</span>
+                            <span>{spent.toLocaleString('en-US')} / {Number(b.limit).toLocaleString('en-US')} ({pct}%)</span>
+                          </div>
+                          <div className="w-full h-2 rounded-full surface overflow-hidden">
+                            <div className="h-full accent-bg" style={{ width: `${Math.min(100, pct)}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </section>
+                </div>
+              )}
+
+              {tab === 'meals' && (
+                <section className="p-6 rounded-2xl surface space-y-5">
+                  <h2 className="text-xl font-bold">Meals & Shopping</h2>
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      if (!mealB && !mealL && !mealD) return;
+                      const items = mealIngredients.split(',').map(s => s.trim()).filter(Boolean);
+                      setData(prev => {
+                        const existing = new Set(prev.shopping.map(x => x.name.toLowerCase()));
+                        const added = items.filter(n => !existing.has(n.toLowerCase())).map(name => ({ id: uid('s'), name, checked: false }));
+                        return {
+                          ...prev,
+                          meals: [...prev.meals, { id: uid('m'), day: mealDay, breakfast: mealB, lunch: mealL, dinner: mealD }],
+                          shopping: [...prev.shopping, ...added],
+                        };
+                      });
+                      setMealB(''); setMealL(''); setMealD(''); setMealIngredients('');
+                    }}
+                    className="grid sm:grid-cols-5 gap-2"
+                  >
+                    <select value={mealDay} onChange={e => setMealDay(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm">
+                      {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => <option key={d}>{d}</option>)}
+                    </select>
+                    <input value={mealB} onChange={e => setMealB(e.target.value)} placeholder="Breakfast" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                    <input value={mealL} onChange={e => setMealL(e.target.value)} placeholder="Lunch" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                    <input value={mealD} onChange={e => setMealD(e.target.value)} placeholder="Dinner" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                    <button className="px-4 py-2 rounded-xl accent-bg text-sm">Save meal</button>
+                    <input value={mealIngredients} onChange={e => setMealIngredients(e.target.value)} placeholder="Ingredients (comma-separated)..." className="sm:col-span-5 px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                  </form>
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      {data.meals.map(m => (
+                        <div key={m.id} className="p-3 rounded-xl muted-bg text-sm flex justify-between">
+                          <div>
+                            <div className="font-bold">{m.day}</div>
+                            <div>B: {m.breakfast || '-'} · L: {m.lunch || '-'} · D: {m.dinner || '-'}</div>
+                          </div>
+                          <button onClick={() => setData(prev => ({ ...prev, meals: prev.meals.filter(x => x.id !== m.id) }))} className="text-xs text-red-500">Delete</button>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="space-y-2">
+                      {data.shopping.map(s => (
+                        <div key={s.id} className="p-2.5 rounded-xl muted-bg text-sm flex items-center justify-between">
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={s.checked}
+                              onChange={() => setData(prev => ({ ...prev, shopping: prev.shopping.map(x => (x.id === s.id ? { ...x, checked: !x.checked } : x)) }))}
+                            />
+                            <span className={s.checked ? 'line-through opacity-60' : ''}>{s.name}</span>
+                          </label>
+                          <button onClick={() => setData(prev => ({ ...prev, shopping: prev.shopping.filter(x => x.id !== s.id) }))} className="text-xs text-red-500">Delete</button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {tab === 'life' && (
+                <section className="p-6 rounded-2xl surface space-y-4">
+                  <h2 className="text-xl font-bold">Relationships</h2>
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      if (!relName.trim()) return;
+                      setData(prev => ({ ...prev, relationships: [...prev.relationships, { id: uid('r'), name: relName.trim(), type: relType, date: relDate, note: relNote.trim() }] }));
+                      setRelName(''); setRelNote('');
+                    }}
+                    className="grid sm:grid-cols-5 gap-2"
+                  >
+                    <input value={relName} onChange={e => setRelName(e.target.value)} placeholder="Name" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                    <select value={relType} onChange={e => setRelType(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm">
+                      <option value="birthday">Birthday</option>
+                      <option value="anniversary">Anniversary</option>
+                      <option value="other">Other</option>
+                    </select>
+                    <input type="date" value={relDate} onChange={e => setRelDate(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                    <input value={relNote} onChange={e => setRelNote(e.target.value)} placeholder="Note" className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                    <button className="px-4 py-2 rounded-xl accent-bg text-sm">Add</button>
+                  </form>
+                  <div className="space-y-2">
+                    {data.relationships.map(r => (
+                      <div key={r.id} className="p-3.5 rounded-xl muted-bg flex items-center justify-between text-sm">
+                        <div>
+                          <span className="font-semibold">{r.name}</span>
+                          <span className="text-xs text-muted ml-2">{r.date} · {daysUntilNextOccurrence(r.date, selectedDate)}d left</span>
+                        </div>
+                        <button onClick={() => setData(prev => ({ ...prev, relationships: prev.relationships.filter(x => x.id !== r.id) }))} className="text-xs text-red-500">Delete</button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {tab === 'vision' && (
+                <section className="p-6 rounded-2xl surface space-y-5">
+                  <div>
+                    <h2 className="text-xl font-bold">Vision Board</h2>
+                    <p className="text-sm text-muted">Completed {visionDone}/{data.visionBoard.length} ({visionPct}%)</p>
+                  </div>
+                  <div className="w-full h-3 rounded-full muted-bg overflow-hidden">
+                    <div className="h-full accent-bg transition-all" style={{ width: `${visionPct}%` }} />
+                  </div>
+
+                  <form onSubmit={addVision} className="p-4 rounded-2xl muted-bg space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                      <input value={visionTitle} onChange={e => setVisionTitle(e.target.value)} placeholder="Vision title..." className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-theme bg-transparent text-sm" />
+                      <select value={visionYear} onChange={e => setVisionYear(e.target.value)} className="px-3 py-2 rounded-xl border border-theme bg-transparent text-sm">
+                        {YEARS.map(y => <option key={y} value={y}>{y}</option>)}
+                      </select>
+                      <button className="px-4 py-2 rounded-xl accent-bg text-sm">Add</button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input value={visionImage} onChange={e => setVisionImage(e.target.value)} placeholder="Image URL (optional)..." className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-theme bg-transparent text-xs" />
+                      <label className="px-3 py-2 rounded-xl surface text-xs cursor-pointer">
+                        Upload image
+                        <input type="file" accept="image/*" onChange={e => handleVisionFile(e, setVisionImage)} className="hidden" />
+                      </label>
+                      {visionImage && (
+                        <button type="button" onClick={() => setVisionImage('')} className="text-xs text-red-500">Clear</button>
+                      )}
+                    </div>
+                    {visionImage && (
+                      <img src={visionImage} alt="Preview" className="h-32 w-full object-cover rounded-xl border border-theme" />
+                    )}
+                  </form>
+
+                  <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    {data.visionBoard.map(v => (
+                      <div key={v.id} className={`rounded-2xl border border-theme overflow-hidden flex flex-col ${v.completed ? 'accent-soft' : 'muted-bg'}`}>
+                        {v.image && <img src={v.image} alt={v.title} className="h-40 w-full object-cover" />}
+                        <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                          <label className="flex items-start gap-2.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(v.completed)}
+                              onChange={() => setData(prev => ({ ...prev, visionBoard: prev.visionBoard.map(x => (x.id === v.id ? { ...x, completed: !x.completed } : x)) }))}
+                              className="mt-1"
+                            />
+                            <div>
+                              <div className={`text-sm font-semibold ${v.completed ? 'line-through opacity-70' : ''}`}>{v.title}</div>
+                              <div className="text-xs text-muted mt-0.5">Year {v.year}</div>
+                            </div>
+                          </label>
+                          <div className="flex items-center justify-between text-xs pt-2 border-t border-theme">
+                            <label className="cursor-pointer accent-text">
+                              {v.image ? 'Change photo' : 'Add photo'}
+                              <input type="file" accept="image/*" onChange={e => handleVisionFile(e, img => updateVisionImage(v.id, img))} className="hidden" />
+                            </label>
+                            <div className="flex gap-2">
+                              {v.image && <button onClick={() => updateVisionImage(v.id, '')} className="text-muted">Remove photo</button>}
+                              <button onClick={() => setData(prev => ({ ...prev, visionBoard: prev.visionBoard.filter(x => x.id !== v.id) }))} className="text-red-500">Delete</button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {tab === 'settings' && (
+                <section className="p-6 rounded-2xl surface space-y-5 max-w-2xl">
+                  <h2 className="text-xl font-bold">Settings</h2>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium">Profile name</label>
+                    <input
+                      value={data.profileName}
+                      onChange={e => setData(prev => ({ ...prev, profileName: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-theme bg-transparent text-sm"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button onClick={exportJSON} className="px-4 py-2 rounded-xl muted-bg border border-theme text-sm font-medium">Export JSON</button>
+                    <label className="px-4 py-2 rounded-xl muted-bg border border-theme text-sm font-medium cursor-pointer">
+                      Import JSON
+                      <input type="file" accept="application/json" onChange={importJSON} className="hidden" />
+                    </label>
+                    <button
+                      onClick={() => {
+                        const sample = getSampleData();
+                        sample.theme = data.theme;
+                        sample.profileName = data.profileName;
+                        setData(sample);
+                      }}
+                      className="px-4 py-2 rounded-xl muted-bg border border-theme text-sm font-medium"
+                    >
+                      Load sample
+                    </button>
+                  </div>
+                  <div className="pt-4 border-t border-theme">
+                    <button onClick={() => setShowResetModal(true)} className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-semibold">
+                      Reset all data
+                    </button>
+                  </div>
+                </section>
+              )}
+            </main>
+          </div>
+
+          {showResetModal && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+              <div className="surface p-6 rounded-2xl max-w-md w-full space-y-4">
+                <h3 className="text-lg font-bold">Reset all data?</h3>
+                <p className="text-sm text-muted">This cannot be undone. Export JSON first if you need a backup.</p>
+                <div className="flex justify-end gap-2">
+                  <button onClick={() => setShowResetModal(false)} className="px-4 py-2 rounded-xl muted-bg text-sm">Cancel</button>
+                  <button
+                    onClick={() => {
+                      const empty = getEmptyData();
+                      empty.theme = data.theme;
+                      empty.profileName = data.profileName;
+                      setData(empty);
+                      setShowResetModal(false);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-semibold"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    );
+  </script>
+</body>
+</html>
